@@ -8,5 +8,6 @@ buy_chicken:(euro:2):(chicken:1):1
 cook_pasta:(pasta:1;pot:1):(cooked_pasta:1;pot:1):10
 cook_chicken:(chicken:1;stove:1):(cooked_chicken:1;stove:1):10
 serve_meal:(cooked_pasta:1;sauce:1;cooked_chicken:1):(meal:1):1
+throw_pasta:(pasta:1)::1
 
 optimize:(meal)
