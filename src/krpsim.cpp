@@ -29,7 +29,7 @@ int delay_to_ms(const char *delay_str) {
     if (ec != std::errc{}) {
         throw std::runtime_error("Invalid delay value: " + std::string(delay_str));
     }
-    return delay * 1000; // Convert seconds to milliseconds
+    return delay;
 }
 
 /**
@@ -45,7 +45,7 @@ int delay_to_ms(const char *delay_str) {
  */
 int main(int argc, char **argv) {
     if (argc != 3) {
-        std::cerr << "Usage: " << argv[0] << " <config-file> <delay_in_sec>\n";
+        std::cerr << "Usage: " << argv[0] << " <config-file> <delay_in_ms>\n";
         return EXIT_FAILURE;
     }
 
