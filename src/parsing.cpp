@@ -30,9 +30,8 @@ static Item parse_item(std::string token) {
         throw std::runtime_error("Bad item (empty name): '" + std::string(token) + "'");
 
     std::string qty_sv = trim(token.substr(colon + 1));
-    int qty = 0;
-    auto [ptr, ec] = std::from_chars(qty_sv.data(), qty_sv.data() + qty_sv.size(), qty);
-    if (ec != std::errc{})
+    int qty = std::stoi(qty_sv.data());
+    if (qty < 0)
         throw std::runtime_error("Bad item (qty): '" + std::string(token) + "'");
 
     return {std::string(name_sv), qty};
@@ -60,7 +59,8 @@ static std::vector<Item> parse_item_list(std::string list) {
 
 ///< @brief Namespace for regex patterns used in parsing.
 namespace detail {
-    const std::regex re_stock(R"(^\s*([^:#\s]+)\s*:\s*(\d+)[^#\n]*)");
+	const std::regex re_trim_comments(R"(#[^\n]*)");
+    const std::regex re_stock(R"(^([^:<]+):(\d+)$)");
     const std::regex re_process(R"(^\s*([^:#]+?)\s*:\s*\(([^)]*)\)\s*:\s*(?:\(([^)]*)\))?\s*:\s*(\d+))");
     const std::regex re_optimize(R"(^\s*optimize\s*:\s*\(([^)]*)\)\s*)", std::regex::icase);
 }
@@ -524,16 +524,20 @@ Config parse_config(std::istream &in) {
         trimmed = std::string(trim(trimmed));
         if (trimmed.empty() || trimmed.front() == '#') continue;
 
+		trimmed = std::regex_replace(trimmed, detail::re_trim_comments, "");
         std::smatch m;
         switch (section) {
             case Section::STOCKS:
                 if (std::regex_match(trimmed, m, detail::re_stock)) {
+					int value = std::stoi(m[2].str());
                     if (cfg.initialStocks.find(m[1].str()) != cfg.initialStocks.end()) {
-                        cfg.initialStocks[m[1].str()] += std::stoll(m[2].str());
+                        cfg.initialStocks[m[1].str()] += value;
                     }
                     else {
-                        cfg.initialStocks.emplace(m[1].str(), std::stoll(m[2].str()));
+                        cfg.initialStocks.emplace(m[1].str(), value);
                     }
+					if (cfg.initialStocks[m[1].str()] < 0)
+						throw std::runtime_error("Invalid initial stock value for " + std::string(m[1].str()));
                     break;
                 }
                 if (std::regex_match(trimmed, m, detail::re_process)) {
@@ -577,8 +581,36 @@ Config parse_config(std::istream &in) {
         }
     }
 
-    if (cfg.optimizeKeys.empty())
+    if (cfg.optimizeKeys.empty()) {
         throw std::runtime_error("Missing optimize section");
+	}
+
+	for (std::string& key : cfg.optimizeKeys) {
+		if (cfg.initialStocks.find(key) != cfg.initialStocks.end() || key == "time")
+			continue;
+		bool found = false;
+		for (auto& p : cfg.processes) {
+			Item item = {key, 0};
+			if (std::find(p.needs.begin(), p.needs.end(), item) != p.needs.end() || std::find(p.results.begin(), p.results.end(), item) != p.results.end()) {
+				found = true;
+				break;
+			}
+		}
+		if (!found) {
+			throw std::runtime_error("Invalid stock to optimize");
+		}
+	}
+
+	if (cfg.initialStocks.find("time") != cfg.initialStocks.end()) {
+		throw std::runtime_error("Time cannot be in initial stock");
+	}
+
+	for (auto& p : cfg.processes) {
+		Item item = {"time", 0};
+		if (std::find(p.needs.begin(), p.needs.end(), item) != p.needs.end() || std::find(p.results.begin(), p.results.end(), item) != p.results.end()) {
+			throw std::runtime_error("Time cannot be in process need or result");
+		}
+	}
 
     // check if several processes have the same name
     std::unordered_set<std::string> process_names;
