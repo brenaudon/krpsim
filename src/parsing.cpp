@@ -57,9 +57,9 @@ static std::vector<Item> parse_item_list(std::string list) {
 
 ///< @brief Namespace for regex patterns used in parsing.
 namespace detail {
-    const std::regex re_stock(R"(^\s*([^:#\s]+)\s*:\s*(\d+)\s*$)");
-    const std::regex re_process(R"(^\s*([^:]+?)\s*:\s*\(([^)]*)\)\s*:\s*(?:\(([^)]*)\))?\s*:\s*(\d+)\s*$)");
-    const std::regex re_optimize(R"(^\s*optimize\s*:\s*\(([^)]*)\)\s*$)", std::regex::icase);
+    const std::regex re_stock(R"(^\s*([^:#\s]+)\s*:\s*(\d+)[^#\n]*)");
+    const std::regex re_process(R"(^\s*([^:#]+?)\s*:\s*\(([^)]*)\)\s*:\s*(?:\(([^)]*)\))?\s*:\s*(\d+))");
+    const std::regex re_optimize(R"(^\s*optimize\s*:\s*\(([^)]*)\)\s*)", std::regex::icase);
 }
 
 
@@ -525,7 +525,12 @@ Config parse_config(std::istream &in) {
         switch (section) {
             case Section::STOCKS:
                 if (std::regex_match(trimmed, m, detail::re_stock)) {
-                    cfg.initialStocks.emplace(m[1].str(), std::stoll(m[2].str()));
+                    if (cfg.initialStocks.find(m[1].str()) != cfg.initialStocks.end()) {
+                        cfg.initialStocks[m[1].str()] += std::stoll(m[2].str());
+                    }
+                    else {
+                        cfg.initialStocks.emplace(m[1].str(), std::stoll(m[2].str()));
+                    }
                     break;
                 }
                 if (std::regex_match(trimmed, m, detail::re_process)) {
