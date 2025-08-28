@@ -18,6 +18,9 @@
  * @throws std::runtime_error if the format is incorrect.
  */
 static Item parse_item(std::string token) {
+	if (std::count(token.begin(), token.end(), ':') > 1) {
+		throw std::runtime_error("Bad number of ':' expected only one.");
+	}
     auto colon = token.find(':');
     if (colon == std::string::npos)
         throw std::runtime_error("Bad item (no colon): '" + std::string(token) + "'");
